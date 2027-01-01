@@ -143,7 +143,10 @@ mkdir -p "$DEST"
 # first: Windows has no system iconv/zlib, unlike macOS's /usr/lib.
 # iconv/zlib/lzma/bz2 are OS libraries on macOS (/usr/lib) but not on Windows;
 # staging them keeps the two platforms' FFmpeg feature sets identical.
-for runtime in libwinpthread-1.dll libgcc_s_seh-1.dll libstdc++-6.dll libiconv-2.dll zlib1.dll liblzma-5.dll libbz2-1.dll; do
+# MSYS2 renamed zlib1.dll to libz-1.dll with zlib 1.4; take whichever is there.
+ZLIB_DLL=zlib1.dll
+if [ -f /mingw64/bin/libz-1.dll ]; then ZLIB_DLL=libz-1.dll; fi
+for runtime in libwinpthread-1.dll libgcc_s_seh-1.dll libstdc++-6.dll libiconv-2.dll $ZLIB_DLL liblzma-5.dll libbz2-1.dll; do
   if [ -f "/mingw64/bin/$runtime" ]; then
     cp "/mingw64/bin/$runtime" "$DEST/$runtime"
     echo "$runtime" >> "$DEST/manifest.txt"
@@ -158,7 +161,7 @@ for stem in avutil swresample avcodec avformat swscale; do
 done
 
 # No import may resolve outside: our own DLLs, the staged runtime, or Windows itself.
-ALLOWED='avutil|swresample|avcodec|avformat|swscale|libwinpthread|libgcc_s_seh|libstdc\+\+|libiconv|zlib1|liblzma|libbz2|KERNEL32|USER32|ADVAPI32|SHELL32|ole32|OLEAUT32|SHLWAPI|bcrypt|msvcrt|ntdll|api-ms-'
+ALLOWED='avutil|swresample|avcodec|avformat|swscale|libwinpthread|libgcc_s_seh|libstdc\+\+|libiconv|zlib1|libz-1|liblzma|libbz2|KERNEL32|USER32|ADVAPI32|SHELL32|ole32|OLEAUT32|SHLWAPI|bcrypt|msvcrt|ntdll|api-ms-'
 for f in "$DEST"/*.dll; do
   if objdump -p "$f" | awk '/DLL Name:/{print $3}' | grep -viE "^($ALLOWED)"; then
     echo "ERROR: $f imports from unexpected DLLs (above)"; exit 1
